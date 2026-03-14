@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>幽鎖 — voice</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Kaku+Gothic+New:wght@300;400&display=swap');
+
+  :root {
+    --bg: #0d0d10;
+    --surface: #13131a;
+    --border: #2a2a3a;
+    --accent: #8b7cf6;
+    --accent-soft: rgba(139, 124, 246, 0.15);
+    --accent-glow: rgba(139, 124, 246, 0.4);
+    --text: #e8e6f0;
+    --text-muted: #6b6880;
+    --rec: #e05c7a;
+    --rec-glow: rgba(224, 92, 122, 0.4);
+    --on: #6fcf97;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 300;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 24px;
+    overflow-y: auto;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; top: -30%; left: -20%;
+    width: 70%; height: 70%;
+    background: radial-gradient(ellipse, rgba(139,124,246,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; bottom: -20%; right: -20%;
+    width: 60%; height: 60%;
+    background: radial-gradient(ellipse, rgba(224,92,122,0.04) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 420px;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 28px;
+    padding: 16px 0;
+  }
+
+  /* ヘッダー */
+  .header {
+    text-align: center;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 6px;
+  }
+
+  .title {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 28px; font-weight: 600; letter-spacing: 0.2em;
+  }
+
+  .subtitle {
+    font-size: 11px; letter-spacing: 0.35em;
+    color: var(--text-muted); text-transform: uppercase;
+  }
+
+  /* ステータスバッジ */
+  .status-row { display: flex; gap: 12px; align-items: center; }
+
+  .badge {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 100px;
+    border: 1px solid var(--border);
+    font-size: 11px; letter-spacing: 0.1em;
+    color: var(--text-muted); transition: all 0.3s ease;
+  }
+
+  .badge .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--text-muted); transition: all 0.3s ease;
+  }
+
+  .badge.active-monitor {
+    border-color: var(--accent); color: var(--accent); background: var(--accent-soft);
+  }
+  .badge.active-monitor .dot {
+    background: var(--accent); box-shadow: 0 0 8px var(--accent-glow);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  .badge.active-rec {
+    border-color: var(--rec); color: var(--rec); background: rgba(224,92,122,0.1);
+  }
+  .badge.active-rec .dot {
+    background: var(--rec); box-shadow: 0 0 8px var(--rec-glow);
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+
+  /* ビジュアライザー */
+  .visualizer-wrap {
+    width: 100%; height: 56px;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+  }
+
+  .bar {
+    width: 3px; border-radius: 2px; background: var(--border);
+    animation: idle 2s ease-in-out infinite;
+  }
+  .bar:nth-child(odd) { animation-delay: 0.3s; }
+  .bar:nth-child(3n) { animation-delay: 0.6s; }
+  .bar:nth-child(4n) { animation-delay: 0.9s; }
+
+  @keyframes idle {
+    0%, 100% { height: 4px; }
+    50% { height: 8px; }
+  }
+
+  .visualizer-wrap.active .bar { background: var(--accent); }
+
+  /* メインボタン */
+  .main-btn {
+    width: 160px; height: 160px; border-radius: 50%;
+    border: 1.5px solid var(--border); cursor: pointer;
+    position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    background: var(--surface);
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    user-select: none;
+  }
+
+  .main-btn::before {
+    content: ''; position: absolute; inset: -8px;
+    border-radius: 50%; border: 1px solid transparent; transition: all 0.3s ease;
+  }
+
+  .main-btn:active { transform: scale(0.94); }
+
+  .main-btn.on {
+    border-color: var(--accent); background: var(--accent-soft);
+    box-shadow: 0 0 40px var(--accent-glow), inset 0 0 20px rgba(139,124,246,0.08);
+  }
+
+  .main-btn.on::before {
+    border-color: rgba(139,124,246,0.2);
+    animation: ring 2s ease-in-out infinite;
+  }
+
+  @keyframes ring {
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.05); opacity: 0.2; }
+  }
+
+  .btn-icon { font-size: 36px; line-height: 1; transition: transform 0.3s ease; }
+  .main-btn.on .btn-icon { transform: scale(1.1); }
+
+  .btn-label {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 13px; letter-spacing: 0.2em;
+    color: var(--text-muted); transition: color 0.3s ease;
+  }
+  .main-btn.on .btn-label { color: var(--accent); }
+
+  /* キーヒント（PCのみ表示） */
+  .key-hint {
+    font-size: 11px; letter-spacing: 0.1em;
+    color: var(--text-muted);
+    display: none; align-items: center; gap: 6px;
+  }
+
+  .key-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 32px; padding: 2px 8px;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: 11px; color: var(--text); background: var(--surface);
+    font-family: monospace;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .key-hint { display: flex; }
+  }
+
+  /* サブコントロール */
+  .sub-controls {
+    display: flex; gap: 16px;
+    align-items: center; width: 100%; justify-content: center;
+  }
+
+  .sub-btn {
+    flex: 1; max-width: 140px; padding: 14px 0;
+    border-radius: 16px; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text-muted);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 12px; font-weight: 300; letter-spacing: 0.1em;
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; gap: 6px;
+    transition: all 0.2s ease; user-select: none;
+  }
+
+  .sub-btn:active { transform: scale(0.96); }
+  .sub-btn .sub-icon { font-size: 20px; }
+
+  .sub-btn.rec-btn.recording {
+    border-color: var(--rec); color: var(--rec);
+    background: rgba(224,92,122,0.08); box-shadow: 0 0 20px var(--rec-glow);
+  }
+
+  .sub-btn.save-btn { border-color: rgba(111,207,151,0.3); color: var(--on); }
+
+  .sub-btn:disabled {
+    border-color: var(--border); color: var(--text-muted);
+    opacity: 0.4; cursor: not-allowed; transform: none;
+  }
+
+  /* エラーメッセージ */
+  .error-msg {
+    font-size: 11px; color: var(--rec);
+    text-align: center; letter-spacing: 0.05em; min-height: 16px;
+  }
+
+  /* キー設定パネル（PCのみ表示） */
+  .settings-panel {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .settings-panel { display: block; }
+  }
+
+  .settings-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; cursor: pointer;
+    border-bottom: 1px solid transparent; transition: border-color 0.3s;
+  }
+
+  .settings-header.open { border-bottom-color: var(--border); }
+
+  .settings-header-left {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: 0.1em; color: var(--text-muted);
+  }
+
+  .settings-chevron {
+    font-size: 10px; color: var(--text-muted); transition: transform 0.3s ease;
+  }
+  .settings-chevron.open { transform: rotate(180deg); }
+
+  .settings-body {
+    display: none; padding: 16px; flex-direction: column; gap: 12px;
+  }
+  .settings-body.open { display: flex; }
+
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+
+  .setting-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.05em; flex: 1; }
+
+  .key-capture-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text);
+    font-family: monospace; font-size: 12px;
+    cursor: pointer; min-width: 80px; text-align: center; transition: all 0.2s ease;
+  }
+
+  .key-capture-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .key-capture-btn.listening {
+    border-color: var(--accent); color: var(--accent); background: var(--accent-soft);
+    animation: blink 0.8s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .setting-note {
+    font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.03em; line-height: 1.6; opacity: 0.7;
+  }
+
+  /* 終了ボタン */
+  .end-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 20px; border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-muted);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 12px; font-weight: 300; letter-spacing: 0.1em;
+    cursor: pointer; transition: all 0.2s ease;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .end-btn:hover { border-color: var(--rec); color: var(--rec); }
+  .end-btn:active { transform: scale(0.97); }
+
+  /* 録音リスト */
+  .divider { width: 100%; height: 1px; background: var(--border); opacity: 0.5; }
+
+  .recordings {
+    width: 100%; display: flex; flex-direction: column;
+    gap: 8px; max-height: 200px; overflow-y: auto;
+  }
+
+  .recordings::-webkit-scrollbar { width: 3px; }
+  .recordings::-webkit-scrollbar-track { background: transparent; }
+  .recordings::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .rec-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .rec-item audio { flex: 1; height: 28px; min-width: 0; }
+  .rec-item .rec-name {
+    font-size: 10px; color: var(--text-muted);
+    letter-spacing: 0.05em; white-space: nowrap; min-width: 48px;
+  }
+
+  .dl-btn {
+    background: none; border: none; color: var(--text-muted);
+    font-size: 16px; cursor: pointer; padding: 4px;
+    border-radius: 6px; transition: color 0.2s;
+  }
+  .dl-btn:hover { color: var(--accent); }
+
+  /* 終了ボタン */
+  .end-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 24px; border-radius: 100px;
+    border: 1px solid rgba(224,92,122,0.4);
+    background: rgba(224,92,122,0.08);
+    color: var(--rec); font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 12px; font-weight: 300; letter-spacing: 0.1em;
+    cursor: pointer; transition: all 0.2s ease; user-select: none;
+  }
+  .end-btn:active { transform: scale(0.96); opacity: 0.8; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="title">幽鎖</div>
+    <div class="subtitle">voice monitor</div>
+  </div>
+
+  <div class="status-row">
+    <div class="badge" id="monitorBadge">
+      <span class="dot"></span><span>monitor</span>
+    </div>
+    <div class="badge" id="recBadge">
+      <span class="dot"></span><span>rec</span>
+    </div>
+  </div>
+
+  <div class="visualizer-wrap" id="visualizer"></div>
+
+  <button class="main-btn" id="mainBtn" onclick="toggleMonitor()">
+    <span class="btn-icon">🎙</span>
+    <span class="btn-label" id="mainLabel">タップして開始</span>
+  </button>
+
+  <div class="key-hint">
+    <span>モニター切替：</span>
+    <span class="key-badge" id="keyBadgeDisplay">F12</span>
+  </div>
+
+  <div class="sub-controls">
+    <button class="sub-btn rec-btn" id="recBtn" onclick="toggleRec()" disabled>
+      <span class="sub-icon">⏺</span>
+      <span id="recLabel">録音開始</span>
+    </button>
+    <button class="sub-btn save-btn" id="saveBtn" onclick="saveRecording()" disabled>
+      <span class="sub-icon">💾</span>
+      <span>保存</span>
+    </button>
+  </div>
+
+  <button class="end-btn" id="endBtn" onclick="endSession()" style="display:none">
+    <span>⏹</span>
+    <span>終了してマイクを解放</span>
+  </button>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <!-- キー設定パネル（PCのみ表示） -->
+  <div class="settings-panel">
+    <div class="settings-header" id="settingsHeader" onclick="toggleSettings()">
+      <div class="settings-header-left">
+        <span>⚙</span><span>キー設定</span>
+      </div>
+      <span class="settings-chevron" id="settingsChevron">▼</span>
+    </div>
+    <div class="settings-body" id="settingsBody">
+      <div class="setting-row">
+        <span class="setting-label">モニター オン/オフ</span>
+        <button class="key-capture-btn" id="monitorKeyBtn" onclick="startCapture('monitor')">F12</button>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">録音 開始/停止</span>
+        <button class="key-capture-btn" id="recKeyBtn" onclick="startCapture('rec')">未設定</button>
+      </div>
+      <div class="setting-note">
+        ボタンをクリック後、割り当てたいキーを押してください。<br>
+        フットペダルはUSBで繋いでキーを割り当てておくと使えます。
+      </div>
+    </div>
+  </div>
+
+  <div class="divider" id="divider" style="display:none"></div>
+  <div class="recordings" id="recordingsList"></div>
+
+</div>
+
+<script>
+  // ビジュアライザーバー生成
+  const viz = document.getElementById('visualizer');
+  for (let i = 0; i < 32; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.height = (4 + Math.random() * 6) + 'px';
+    viz.appendChild(bar);
+  }
+  const bars = viz.querySelectorAll('.bar');
+
+  // キー設定
+  let keyMap = {
+    monitor: { code: 'F12', label: 'F12' },
+    rec: { code: null, label: '未設定' }
+  };
+  let capturingFor = null;
+
+  function toggleSettings() {
+    const header = document.getElementById('settingsHeader');
+    const body = document.getElementById('settingsBody');
+    const chevron = document.getElementById('settingsChevron');
+    const isOpen = body.classList.contains('open');
+    body.classList.toggle('open', !isOpen);
+    header.classList.toggle('open', !isOpen);
+    chevron.classList.toggle('open', !isOpen);
+  }
+
+  function startCapture(target) {
+    capturingFor = target;
+    const btn = document.getElementById(target === 'monitor' ? 'monitorKeyBtn' : 'recKeyBtn');
+    btn.textContent = 'キーを押して…';
+    btn.classList.add('listening');
+  }
+
+  function updateKeyDisplay() {
+    document.getElementById('monitorKeyBtn').textContent = keyMap.monitor.label;
+    document.getElementById('recKeyBtn').textContent = keyMap.rec.label;
+    document.getElementById('keyBadgeDisplay').textContent = keyMap.monitor.label;
+  }
+
+  // オーディオ関連
+  let audioCtx = null, stream = null, sourceNode = null;
+  let gainNode = null, analyser = null, animFrame = null;
+  let isInitialized = false, isMonitoring = false;
+  let isRecording = false;
+  let lastBlob = null, recCount = 0;
+
+  const mainBtn = document.getElementById('mainBtn');
+  const mainLabel = document.getElementById('mainLabel');
+  const monitorBadge = document.getElementById('monitorBadge');
+  const recBadge = document.getElementById('recBadge');
+  const recBtn = document.getElementById('recBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const recLabel = document.getElementById('recLabel');
+  const errorMsg = document.getElementById('errorMsg');
+
+  // キーボードショートカット（PC用）
+  document.addEventListener('keydown', (e) => {
+    if (capturingFor) {
+      e.preventDefault();
+      const label = e.key === ' ' ? 'Space' : e.key;
+      keyMap[capturingFor] = { code: e.code, label };
+      const btn = document.getElementById(capturingFor === 'monitor' ? 'monitorKeyBtn' : 'recKeyBtn');
+      btn.classList.remove('listening');
+      capturingFor = null;
+      updateKeyDisplay();
+      return;
+    }
+    if (keyMap.monitor.code && e.code === keyMap.monitor.code) {
+      e.preventDefault();
+      toggleMonitor();
+      return;
+    }
+    if (keyMap.rec.code && e.code === keyMap.rec.code && isInitialized) {
+      e.preventDefault();
+      toggleRec();
+    }
+  });
+
+  async function initMic() {
+    try {
+      errorMsg.textContent = '';
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      sourceNode = audioCtx.createMediaStreamSource(stream);
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = 0;
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      sourceNode.connect(analyser);
+      analyser.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      isInitialized = true;
+      recBtn.disabled = false;
+      document.getElementById('endBtn').style.display = 'flex';
+      animateViz();
+      return true;
+    } catch(e) {
+      errorMsg.textContent = 'マイクへのアクセスが許可されていません';
+      return false;
+    }
+  }
+
+  function endSession() {
+    // 録音中なら止める
+    if (isRecording) stopRec();
+    // ScriptProcessorが残っていれば切断
+    if (scriptProcessor) {
+      scriptProcessor.disconnect();
+      scriptProcessor.onaudioprocess = null;
+      scriptProcessor = null;
+    }
+    // ビジュアライザー停止
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+    // gainを0に
+    if (gainNode) gainNode.gain.value = 0;
+    // マイクストリームを完全解放
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (audioCtx) audioCtx.close();
+    stream = null; audioCtx = null; sourceNode = null; gainNode = null; analyser = null;
+
+    isInitialized = false;
+    isMonitoring = false;
+
+    // UIをリセット
+    mainBtn.classList.remove('on');
+    mainLabel.textContent = 'タップして開始';
+    monitorBadge.classList.remove('active-monitor');
+    viz.classList.remove('active');
+    recBtn.disabled = true;
+    document.getElementById('endBtn').style.display = 'none';
+    bars.forEach(b => { b.style.height = '4px'; });
+  }
+
+  let monitorConfirmed = false;
+
+  async function toggleMonitor() {
+    if (!isInitialized) {
+      const ok = await initMic();
+      if (!ok) return;
+    }
+    // 最初の一回だけ確認ダイアログ
+    if (!isMonitoring && !monitorConfirmed) {
+      const confirmed = window.confirm('イヤホン・ヘッドホンは接続していますか？\n接続していない場合、ハウリングが発生します。');
+      if (!confirmed) return;
+      monitorConfirmed = true;
+    }
+    if (!isMonitoring) startMonitorOn();
+    else startMonitorOff();
+  }
+
+  function startMonitorOn() {
+    gainNode.gain.value = 1.0;
+    isMonitoring = true;
+    mainBtn.classList.add('on');
+    mainLabel.textContent = 'モニター中';
+    monitorBadge.classList.add('active-monitor');
+    viz.classList.add('active');
+  }
+
+  function startMonitorOff() {
+    gainNode.gain.value = 0;
+    isMonitoring = false;
+    mainBtn.classList.remove('on');
+    mainLabel.textContent = isRecording ? '録音中（モニターOFF）' : 'モニター OFF';
+    monitorBadge.classList.remove('active-monitor');
+    viz.classList.remove('active');
+  }
+
+  function endSession() {
+    // 録音中なら停止
+    if (isRecording) stopRec();
+    // モニター停止
+    if (isMonitoring) startMonitorOff();
+    // アニメーション停止
+    if (animFrame) cancelAnimationFrame(animFrame);
+    // gainNode切断
+    if (gainNode) gainNode.disconnect();
+    if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
+    if (sourceNode) sourceNode.disconnect();
+    // AudioContext閉じる
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    // マイクストリーム解放
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+
+    isInitialized = false;
+    isMonitoring = false;
+    mainBtn.classList.remove('on');
+    mainLabel.textContent = 'タップして開始';
+    monitorBadge.classList.remove('active-monitor');
+    viz.classList.remove('active');
+    recBtn.disabled = true;
+    saveBtn.disabled = true;
+    bars.forEach(b => { b.style.height = '4px'; });
+    document.getElementById('endBtn').style.display = 'none';
+  }
+
+  function animateViz() {
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    function draw() {
+      animFrame = requestAnimationFrame(draw);
+      analyser.getByteFrequencyData(data);
+      bars.forEach((bar, i) => {
+        const idx = Math.floor(i * data.length / bars.length);
+        const val = data[idx] / 255;
+        bar.style.height = (4 + val * 48) + 'px';
+      });
+    }
+    draw();
+  }
+
+  // WAV録音用
+  let scriptProcessor = null;
+  let recSampleRate = 44100;
+  let recBuffers = [];
+
+  function toggleRec() {
+    if (!isRecording) startRec(); else stopRec();
+  }
+
+  function startRec() {
+    if (!audioCtx) return;
+    recBuffers = [];
+    recSampleRate = audioCtx.sampleRate;
+    lastBlob = null;
+    saveBtn.disabled = true;
+
+    // ScriptProcessorNodeで生PCMを収集
+    scriptProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+    sourceNode.connect(scriptProcessor);
+    scriptProcessor.connect(audioCtx.destination);
+    scriptProcessor.onaudioprocess = (e) => {
+      // Float32Arrayをコピーしてバッファへ
+      const input = e.inputBuffer.getChannelData(0);
+      recBuffers.push(new Float32Array(input));
+    };
+
+    isRecording = true;
+    recBtn.classList.add('recording');
+    recLabel.textContent = '録音中…';
+    recBadge.classList.add('active-rec');
+    if (!isMonitoring) mainLabel.textContent = '録音中（モニターOFF）';
+  }
+
+  function stopRec() {
+    if (scriptProcessor) {
+      scriptProcessor.disconnect();
+      scriptProcessor.onaudioprocess = null;
+      scriptProcessor = null;
+    }
+
+    // WAVに変換
+    const totalLength = recBuffers.reduce((acc, b) => acc + b.length, 0);
+    const merged = new Float32Array(totalLength);
+    let offset = 0;
+    for (const buf of recBuffers) {
+      merged.set(buf, offset);
+      offset += buf.length;
+    }
+    lastBlob = encodeWav(merged, recSampleRate);
+    saveBtn.disabled = false;
+
+    isRecording = false;
+    recBtn.classList.remove('recording');
+    recLabel.textContent = '録音開始';
+    recBadge.classList.remove('active-rec');
+    if (!isMonitoring) mainLabel.textContent = 'モニター OFF';
+  }
+
+  function encodeWav(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+    let idx = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      idx += 2;
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function saveRecording() {
+    if (!lastBlob) return;
+    recCount++;
+    const url = URL.createObjectURL(lastBlob);
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const list = document.getElementById('recordingsList');
+    document.getElementById('divider').style.display = 'block';
+    const item = document.createElement('div');
+    item.className = 'rec-item';
+    item.innerHTML = `
+      <span class="rec-name">${timeStr}</span>
+      <audio controls src="${url}"></audio>
+      <a class="dl-btn" href="${url}" download="yusa_${recCount}.wav" title="ダウンロード">⬇</a>
+    `;
+    list.prepend(item);
+    saveBtn.disabled = true; lastBlob = null;
+  }
+</script>
+</body>
+</html>
